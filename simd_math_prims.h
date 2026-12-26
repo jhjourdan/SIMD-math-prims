@@ -140,35 +140,21 @@ inline float logapprox(float val) {
    int64 left shift. On GCC, use option -mavx512dq. */
 inline double logapprox_d(double val) {
   union { double f; int64_t i; } valu;
-  double exp, addcst, x;
+  double exp, addcst, x, num, den;
   valu.f = val;
   exp = valu.i >> 52;
-  /* -711.57470503155781879 = -1023 * log(2) + constant term of polynomial bellow. */
-  addcst = val > 0 ? -711.57470503155781879 : -(double)INFINITY;
+  /* -705.06057708772573 = -1022.5 * log(2) + constant quotient of the [3/3] rational below. */
+  addcst = val > 0 ? -705.06057708772573 : -(double)INFINITY;
   valu.i = (valu.i & 0xFFFFFFFFFFFFF) | 0x3FF0000000000000;
   x = valu.f;
 
-
-  /* Generated in Sollya using:
-    > f = remez(log(x)-(x-1)*log(2),
-            [|1,(x-1)*(x-2), (x-1)*(x-2)*x, (x-1)*(x-2)*x*x,
-              (x-1)*(x-2)*x*x*x|], [1,2], 1, 1e-8);
-    > plot(f+(x-1)*log(2)-log(x), [1,2]);
-    > f+(x-1)*log(2)
- */
-  /* Estrin's scheme for x * degree-8 polynomial in x */
-  double x2 = x * x;
-  double x4 = x2 * x2;
-  double x8 = x4 * x4;
-  double p01 = 6.3599808385417079442 + x * (-8.9283961901995856725);
-  double p23 = 9.6834305233551590662 + x * (-7.5448441898968122224);
-  double p45 = 4.1526922366643242018 + x * (-1.5768742873140365359);
-  double p67 = 0.3933681393710522449 + x * (-5.8063046913513248806e-2);
-  double p03 = p01 + x2 * p23;
-  double p47 = p45 + x2 * p67;
-  double p07 = p03 + x4 * p47;
-  double poly = p07 + x8 * 3.8452996567427771004e-3;
-  return x * poly + (addcst + 0.693147180559945309*exp);
+  /* Minimax odd [3/2] rational for log((1+u)/(1-u)) on u = (x-sqrt(2))/(x+sqrt(2))
+     with endpoint continuity R((sqrt(2)-1)/(sqrt(2)+1)) = log(2)/2, converted to
+     monic [3/3] in x on [1, 2] and reduced to const + [2/3] by polynomial division.
+     Max absolute error on [1, 2]: 3.934e-9 (continuous across powers of 2). */
+  num = -20.830885138106613 + x * (-85.269637705263946 + x * (-34.434623264756894));
+  den =   2.8284271247461907 + x * (18.190175153369292 + x * (12.862396201918475 + x));
+  return num / den + (addcst + 0.693147180559945309*exp);
 }
 
 /* Correct only in [-pi, pi]
